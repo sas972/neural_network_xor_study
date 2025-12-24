@@ -1,0 +1,210 @@
+#include <random>
+#include <iostream>
+
+#include <cassert>
+
+
+#include <chrono>
+
+double sigmoid(double x)
+{
+    return 1.0 / (1.0 + std::exp(-x));
+}
+
+class Neuron
+{
+public:
+    std::vector<double> weights;
+    double bias;
+    Neuron(int input_size)
+    {
+        std::random_device rd;
+        std::mt19937 gen(rd());
+        std::uniform_real_distribution<double> dis(-1.0, 1.0);
+
+        for (int i = 0; i < input_size; ++i)
+        {
+            weights.push_back(dis(gen));
+        }
+
+        bias = dis(gen);
+    }
+
+    double calculate(const std::vector<double> &inputs)
+    {
+        int i = 0;
+        double ret = 0;
+        for (auto &w : weights)
+        {
+            ret += w * inputs[i++];
+        }
+        return ret + bias;
+        // return sigmoid(ret + bias);
+    }
+
+    void learn(const double delta, const std::vector<double> &inputs, double learning_rate)
+    {
+        assert(inputs.size() == weights.size());
+
+        for (int i = 0; i < weights.size(); ++i)
+        {
+            weights[i] -= learning_rate * delta * inputs[i];
+        }
+        bias -= learning_rate * delta;
+    }
+};
+
+struct Layer
+{
+    std::vector<Neuron> neurons;
+    Layer(int num_neurons, int input_size)
+    {
+        for (int i = 0; i < num_neurons; ++i)
+        {
+            neurons.emplace_back(input_size);
+        }
+    }
+
+    std::vector<double> calculate(const std::vector<double> &inputs)
+    {
+        std::vector<double> outputs;
+        for (auto &n : neurons)
+        {
+            outputs.push_back(n.calculate(inputs));
+        }
+        return outputs;
+    }
+
+    void learn(const std::vector<double> &deltas, const std::vector<double> &inputs, double learning_rate)
+    {
+        assert(deltas.size() == neurons.size());
+
+        for (int i = 0; i < neurons.size(); ++i)
+        {
+            neurons[i].learn(deltas[i], inputs, learning_rate);
+        }
+    }
+};
+
+struct Network
+{
+    std::vector<Layer> layers;
+    Network(const std::vector<int> &layer_sizes)
+    {
+        // layers.emplace_back(layer_sizes[0], 1);
+        for (int i = 1; i < layer_sizes.size(); ++i)
+        {
+            layers.emplace_back(layer_sizes[i], layer_sizes[i - 1]);
+        }
+    }
+
+    std::vector<double> predict(const std::vector<double> &inputs)
+    {
+        std::vector<double> outputs = inputs;
+        for (auto &l : layers)
+        {
+            outputs = l.calculate(outputs);
+        }
+        return outputs;
+    }
+
+    void train(const std::vector<double> &inputs, const std::vector<double> &targets, double learning_rate)
+    {
+        // 1. lépés: ???
+        std::vector<std::vector<double>> layer_inputs;
+        layer_inputs.push_back(inputs);
+
+        std::vector<double> outputs = inputs;
+        for (auto &l : layers)
+        {
+            outputs = l.calculate(outputs);
+            layer_inputs.push_back(outputs);
+        }
+
+        std::vector<double> deltas;
+        assert(outputs.size() == targets.size());
+        for (int i = 0; i < outputs.size(); ++i)
+        {
+            deltas.push_back(outputs[i] - targets[i]);
+        }
+
+        // 2. lépés: Hibák kiszámolása (visszafelé)
+
+        for (int i = layers.size() - 1; i >= 0; --i)
+        {
+
+            std::vector<double> prev_deltas;
+
+            for (int j = 0; i > 0 && j < layers[i - 1].neurons.size(); ++j)
+            {
+                double delta = 0;
+                for (int k = 0; k < layers[i].neurons.size(); ++k)
+                {
+                    delta += layers[i].neurons[k].weights[j] * deltas[k];
+                }
+                prev_deltas.push_back(delta);
+            }
+
+            // 3. lépés: Súlyok frissítése
+            layers[i].learn(deltas, layer_inputs[i], learning_rate);
+            deltas = prev_deltas;
+        }
+    }
+};
+
+struct XorInputsAndTargets
+{
+    std::vector<std::vector<double>> inputs;
+    std::vector<std::vector<double>> targets;
+    XorInputsAndTargets()
+    {
+        inputs = {
+            {0, 0},
+            {0, 1},
+            {1, 0},
+            {1, 1}};
+        targets = {
+            {0},
+            {1},
+            {1},
+            {0}};
+    }
+};
+
+int main()
+{
+    std::random_device rd;
+    std::mt19937 gen(rd());
+    std::uniform_int_distribution<int> dis(0, 3);
+
+    Network n({2, 3, 1});
+    XorInputsAndTargets x;
+    std::cout << "training starts\n";
+    auto now = std::chrono::system_clock::now();
+    for (int i = 0; i < 1000000; ++i)
+    {
+        int index = dis(gen);
+        // std::cout << index << "\n";
+        n.train(x.inputs[index], x.targets[index], 0.1);
+    }
+    auto end = std::chrono::system_clock::now();
+
+        std::chrono::duration<double> elapsed_seconds = end - now;
+    std::cout << "elapsed time: " << elapsed_seconds.count() << "s\n";
+    std::cout << "training ends\n";
+    std::cout << "#######################\n";
+    for (int i = 0; i < 4; ++i)
+    {
+        std::cout << "#######################\n";
+        std::cout << "Input: " << std::endl;
+        std::cout << x.inputs[i][0] << " " << x.inputs[i][1] << std::endl;
+
+        std::vector<double> outputs = n.predict(x.inputs[i]);
+        std::cout << "Prediction: " << std::endl;
+        for (auto &o : outputs)
+        {
+            std::cout << o << std::endl;
+        }
+    }
+    return 0;
+}

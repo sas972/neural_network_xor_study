@@ -1,0 +1,7 @@
+
+build/
+
+# IDE specific files (e.g., Visual Studio)
+.vs/
+*.vcxproj
+*.sln
