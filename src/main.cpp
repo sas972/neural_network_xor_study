@@ -38,8 +38,8 @@ public:
         {
             ret += w * inputs[i++];
         }
-        return ret + bias;
-        // return sigmoid(ret + bias);
+        // return ret + bias;
+        return sigmoid(ret + bias);
     }
 
     void learn(const double delta, const std::vector<double> &inputs, double learning_rate)
@@ -125,7 +125,7 @@ struct Network
         assert(outputs.size() == targets.size());
         for (int i = 0; i < outputs.size(); ++i)
         {
-            deltas.push_back(outputs[i] - targets[i]);
+            deltas.push_back((outputs[i] - targets[i])*outputs[i]*(1-outputs[i]));
         }
 
         // 2. lépés: Hibák kiszámolása (visszafelé)
@@ -142,6 +142,8 @@ struct Network
                 {
                     delta += layers[i].neurons[k].weights[j] * deltas[k];
                 }
+                auto act_inp = layer_inputs[i][j];
+                delta *= act_inp * (1 - act_inp);
                 prev_deltas.push_back(delta);
             }
 
