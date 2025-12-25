@@ -3,12 +3,36 @@
 
 #include <cassert>
 
-
 #include <chrono>
 
 double sigmoid(double x)
 {
     return 1.0 / (1.0 + std::exp(-x));
+}
+
+double ReLU(double x)
+{
+    return std::max(0.0, x);
+}
+
+double reluDerivative(double x)
+{
+    return x > 0 ? 1.0 : 0.0;
+}
+
+double tanh(double x)
+{
+    return std::tanh(x);
+}
+
+double leakyReLU(double x)
+{
+    return std::max(0.01 * x, x);
+}
+
+double leakyReLUDerivative(double x)
+{
+    return x > 0 ? 1.0 : 0.01;
 }
 
 class Neuron
@@ -39,7 +63,9 @@ public:
             ret += w * inputs[i++];
         }
         // return ret + bias;
-        return sigmoid(ret + bias);
+        // return sigmoid(ret + bias);
+        // return tanh(ret + bias);
+        return leakyReLU(ret + bias);
     }
 
     void learn(const double delta, const std::vector<double> &inputs, double learning_rate)
@@ -125,7 +151,9 @@ struct Network
         assert(outputs.size() == targets.size());
         for (int i = 0; i < outputs.size(); ++i)
         {
-            deltas.push_back((outputs[i] - targets[i])*outputs[i]*(1-outputs[i]));
+            // deltas.push_back((outputs[i] - targets[i])); // linear
+            // deltas.push_back((outputs[i] - targets[i]) * outputs[i] * (1 - outputs[i]));  // Sigmoid
+            deltas.push_back((outputs[i] - targets[i]) * leakyReLUDerivative(outputs[i])); // leakyReLU
         }
 
         // 2. lépés: Hibák kiszámolása (visszafelé)
@@ -143,7 +171,8 @@ struct Network
                     delta += layers[i].neurons[k].weights[j] * deltas[k];
                 }
                 auto act_inp = layer_inputs[i][j];
-                delta *= act_inp * (1 - act_inp);
+                // delta *= act_inp * (1 - act_inp); // Sigmoid
+                delta *= leakyReLUDerivative(act_inp); // leakyReLU
                 prev_deltas.push_back(delta);
             }
 
@@ -191,7 +220,7 @@ int main()
     }
     auto end = std::chrono::system_clock::now();
 
-        std::chrono::duration<double> elapsed_seconds = end - now;
+    std::chrono::duration<double> elapsed_seconds = end - now;
     std::cout << "elapsed time: " << elapsed_seconds.count() << "s\n";
     std::cout << "training ends\n";
     std::cout << "#######################\n";
