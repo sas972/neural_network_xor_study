@@ -37,10 +37,14 @@ double leakyReLUDerivative(double x)
 
 class Neuron
 {
+
 public:
     std::vector<double> weights;
+    std::vector<double> weight_velocities;
     double bias;
-    Neuron(int input_size)
+    double bias_velocity = 0.0;
+
+    Neuron(int input_size) : weight_velocities(input_size, 0.0)
     {
         std::random_device rd;
         std::mt19937 gen(rd());
@@ -68,15 +72,19 @@ public:
         return leakyReLU(ret + bias);
     }
 
-    void learn(const double delta, const std::vector<double> &inputs, double learning_rate)
+    void learn(const double delta, const std::vector<double> &inputs, double learning_rate, double alpha = 0.9)
     {
         assert(inputs.size() == weights.size());
 
         for (int i = 0; i < weights.size(); ++i)
         {
-            weights[i] -= learning_rate * delta * inputs[i];
+            weight_velocities[i] = alpha * weight_velocities[i] + learning_rate * delta * inputs[i];
+            weights[i] -= weight_velocities[i];
+            // weights[i] -= learning_rate * delta * inputs[i];
         }
-        bias -= learning_rate * delta;
+        bias_velocity = alpha * bias_velocity + learning_rate * delta;
+        bias -= bias_velocity;
+        // bias -= learning_rate * delta;
     }
 };
 
