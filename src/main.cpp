@@ -69,7 +69,8 @@ public:
         // return ret + bias;
         // return sigmoid(ret + bias);
         // return tanh(ret + bias);
-        return leakyReLU(ret + bias);
+        return ReLU(ret + bias);
+        // return leakyReLU(ret + bias);
     }
 
     void learn(const double delta, const std::vector<double> &inputs, double learning_rate, double alpha = 0.9)
@@ -78,13 +79,13 @@ public:
 
         for (int i = 0; i < weights.size(); ++i)
         {
-            weight_velocities[i] = alpha * weight_velocities[i] + learning_rate * delta * inputs[i];
-            weights[i] -= weight_velocities[i];
-            // weights[i] -= learning_rate * delta * inputs[i];
+            // weight_velocities[i] = alpha * weight_velocities[i] + learning_rate * delta * inputs[i];  // momentum
+            // weights[i] -= weight_velocities[i];
+            weights[i] -= learning_rate * delta * inputs[i];
         }
-        bias_velocity = alpha * bias_velocity + learning_rate * delta;
-        bias -= bias_velocity;
-        // bias -= learning_rate * delta;
+        // bias_velocity = alpha * bias_velocity + learning_rate * delta; // momentum
+        // bias -= bias_velocity;
+        bias -= learning_rate * delta;
     }
 };
 
@@ -161,7 +162,8 @@ struct Network
         {
             // deltas.push_back((outputs[i] - targets[i])); // linear
             // deltas.push_back((outputs[i] - targets[i]) * outputs[i] * (1 - outputs[i]));  // Sigmoid
-            deltas.push_back((outputs[i] - targets[i]) * leakyReLUDerivative(outputs[i])); // leakyReLU
+            deltas.push_back((outputs[i] - targets[i]) * reluDerivative(outputs[i])); // ReLU
+            // deltas.push_back((outputs[i] - targets[i]) * leakyReLUDerivative(outputs[i])); // leakyReLU
         }
 
         // 2. lépés: Hibák kiszámolása (visszafelé)
@@ -180,7 +182,8 @@ struct Network
                 }
                 auto act_inp = layer_inputs[i][j];
                 // delta *= act_inp * (1 - act_inp); // Sigmoid
-                delta *= leakyReLUDerivative(act_inp); // leakyReLU
+                delta *= reluDerivative(act_inp); // ReLU
+                // delta *= leakyReLUDerivative(act_inp); // leakyReLU
                 prev_deltas.push_back(delta);
             }
 
@@ -224,7 +227,7 @@ int main()
     {
         int index = dis(gen);
         // std::cout << index << "\n";
-        n.train(x.inputs[index], x.targets[index], 0.1);
+        n.train(x.inputs[index], x.targets[index], 0.03);
     }
     auto end = std::chrono::system_clock::now();
 
